@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Coffee Maps - חיפה והסביבה</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <style>
+        body { margin: 0; font-family: system-ui, -apple-system, sans-serif; display: flex; flex-direction: column; height: 100vh; }
+        #map { flex-grow: 1; width: 100%; }
+        #panel { background: white; padding: 15px; box-shadow: 0 -2px 10px rgba(0,0,0,0.1); z-index: 1000; }
+        .btn { background: #2ecc71; color: white; border: none; padding: 10px 15px; border-radius: 5px; cursor: pointer; font-size: 14px; width: 100%; margin-top: 5px; }
+        .info-text { font-size: 0.9em; color: #555; margin-bottom: 8px; }
+        .popup-content { text-align: right; line-height: 1.4; }
+    </style>
+</head>
+<body>
+
+    <div id="map"></div>
+    <div id="panel">
+        <div class="info-text" id="status">לחץ על המפה לחיפוש רדיוס 5 ק"מ</div>
+        <button class="btn" onclick="locateUser()">📍 איפה אני? (מצא קפה קרוב)</button>
+    </div>
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script>
+        // אתחול מפה
+        const map = L.map('map').setView([32.794, 34.989], 12);
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png').addTo(map);
+
+        // מאגר עגלות קפה
+        const coffeeCarts = [
+            { name: "קפה ביער", coords: [32.718, 35.006], accessible: false },
+            { name: "קמה - מגדים", coords: [32.723, 34.945], accessible: true },
+            { name: "אלומה - עופר", coords: [32.618, 34.945], accessible: true },
+            { name: "קפה לואי", coords: [32.806, 34.984], accessible: true }
+        ];
+
+        let searchCircle = null;
+
+        // הוספת מרקרים למפה
+        coffeeCarts.forEach(cart => {
+            const color = cart.accessible ? '#3498db' : '#e67e22';
+            L.circleMarker(cart.coords, {
+                radius: 8, fillColor: color, color: "#fff", weight: 2, fillOpacity: 0.9
+            }).addTo(map).bindPopup(`
+                <div class="popup-content">
+                    <strong>${cart.name}</strong><br>
+                    ${cart.accessible ? '♿ נגיש' : '⚠️ גישה מוגבלת'}<br>
+                    <a href="https://www.waze.com/ul?ll=${cart.coords[0]},${cart.coords[1]}&navigate=yes" target="_blank">ניווט ב-Waze</a>
+                </div>
+            `);
+        });
+
+        // פונקציית חיפוש רדיוס
+        function performSearch(latlng) {
+            if (searchCircle) map.removeLayer(searchCircle);
+            
+            searchCircle = L.circle(latlng, {
+                radius: 5000, color: '#2ecc71', fillOpacity: 0.1, dashArray: '5, 10'
+            }).addTo(map);
+
+            const nearby = coffeeCarts.filter(c => map.distance(latlng, c.coords) <= 5000);
+            const status = document.getElementById('status');
+            
+            if (nearby.length > 0) {
+                status.innerHTML = `נמצאו ${nearby.length} עגלות ברדיוס 5 ק"מ: <strong>${nearby.map(n => n.name).join(", ")}</strong>`;
+            } else {
+                status.innerHTML = "אין עגלות ברדיוס הזה. נסה נקודה אחרת.";
+            }
+        }
+
+        // האזנה לקליק במפה
+        map.on('click', e => performSearch(e.latlng));
+
+        // פונקציית GPS
+        function locateUser() {
+            map.locate({setView: true, maxZoom: 13});
+        }
+
+        map.on('locationfound', e => {
+            L.marker(e.latlng).addTo(map).bindPopup("אתה כאן").openPopup();
+            performSearch(e.latlng);
+        });
+
+        map.on('locationerror', () => alert("לא הצלחנו למצוא את המיקום שלך. וודא שה-GPS פועל."));
+    </script>
+</body>
+</html>
